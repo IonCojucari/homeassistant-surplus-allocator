@@ -1,0 +1,238 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ajouter un site",
+        "description": "Indiquez le compteur de réseau. La convention du compteur est le réglage à ne pas manquer : tout le reste en dépend. Si votre compteur est plafonné à zéro pendant que vous exportez (un Linky lu en TIC, ou tout compteur de consommation pure), choisissez « import seul » et lisez la section du README sur la découverte d'un surplus non mesurable.",
+        "data": {
+          "name": "Nom",
+          "grid_entity": "Compteur de réseau",
+          "grid_convention": "Convention du compteur",
+          "export_entity": "Capteur d'export séparé (facultatif)",
+          "pv_entities": "Capteurs de production PV (facultatif)",
+          "battery_soc_entity": "État de charge de la batterie (facultatif)",
+          "battery_power_entity": "Puissance de la batterie (facultatif)",
+          "battery_min_soc": "SoC batterie au-dessus duquel les charges peuvent concourir",
+          "grid_setpoint": "Import toléré",
+          "shed_threshold": "Import au-dessus de la consigne avant délestage",
+          "add_debounce": "Cycles d'export confirmé avant d'ajouter une charge",
+          "shed_debounce": "Cycles d'import excessif avant délestage",
+          "smoothing": "Échantillons du compteur moyennés",
+          "control_interval": "Intervalle de contrôle",
+          "price_entity": "Prix actuel de l'électricité (facultatif)"
+        },
+        "data_description": {
+          "grid_entity": "Le capteur qui lit l'échange avec le réseau, en W, kW ou VA.",
+          "grid_convention": "Comment ce capteur indique le sens du flux.",
+          "export_entity": "Un second capteur positif qui ne lit que ce qui est exporté. Si vous en avez un, le surplus redevient mesurable même derrière un compteur plafonné, et tout ce qui suit devient bien plus précis.",
+          "pv_entities": "Sert uniquement à l'affichage et, derrière un compteur plafonné, à estimer grossièrement ce qui peut encore être dépensé.",
+          "battery_power_entity": "Positive pendant la charge. Au-dessus du SoC ci-dessous, sa puissance de charge est réintégrée au surplus — une batterie qui absorbe tout est la raison classique pour laquelle un répartiteur conclut qu'il n'y a pas de surplus.",
+          "battery_min_soc": "En dessous de cet état de charge, la batterie est prioritaire et aucune charge n'est ajoutée.",
+          "grid_setpoint": "Import, en watts, considéré comme assez proche de zéro pour signifier « nous exportons ».",
+          "shed_threshold": "De combien l'import peut dépasser la consigne avant qu'une charge soit délestée.",
+          "add_debounce": "Volontairement plus grand que le compte de délestage : ajouter une charge sur un passage nuageux coûte un cycle de démarrage, en retirer une coûte quelques wattheures.",
+          "control_interval": "Secondes entre deux décisions. Dix secondes au minimum."
+        }
+      }
+    },
+    "error": {
+      "unknown": "Erreur inattendue."
+    },
+    "abort": {
+      "already_configured": "Ce compteur de réseau est déjà utilisé par un autre site."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages du site",
+        "description": "Tous les réglages sont modifiables ici, et les charges conservent leur historique, leur configuration et tout ce que le répartiteur a appris sur elles.",
+        "data": {
+          "grid_entity": "Compteur de réseau",
+          "grid_convention": "Convention du compteur",
+          "export_entity": "Capteur d'export séparé (facultatif)",
+          "pv_entities": "Capteurs de production PV (facultatif)",
+          "battery_soc_entity": "État de charge de la batterie (facultatif)",
+          "battery_power_entity": "Puissance de la batterie (facultatif)",
+          "battery_min_soc": "SoC batterie au-dessus duquel les charges peuvent concourir",
+          "grid_setpoint": "Import toléré",
+          "shed_threshold": "Import au-dessus de la consigne avant délestage",
+          "add_debounce": "Cycles d'export confirmé avant d'ajouter une charge",
+          "shed_debounce": "Cycles d'import excessif avant délestage",
+          "smoothing": "Échantillons du compteur moyennés",
+          "control_interval": "Intervalle de contrôle",
+          "price_entity": "Prix actuel de l'électricité (facultatif)"
+        },
+        "data_description": {
+          "grid_convention": "Comment le compteur indique le sens du flux.",
+          "export_entity": "Un second capteur positif qui ne lit que ce qui est exporté.",
+          "battery_power_entity": "Positive pendant la charge.",
+          "control_interval": "Secondes entre deux décisions. Dix secondes au minimum."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "load": {
+      "initiate_flow": {
+        "user": "Ajouter une charge",
+        "reconfigure": "Reconfigurer cette charge"
+      },
+      "entry_type": "Charge",
+      "step": {
+        "user": {
+          "title": "Ajouter une charge",
+          "description": "Une charge est tout ce qui possède une commande de marche et une puissance : un mineur, un chauffe-eau, une pompe de piscine. Il n'y a volontairement aucun champ « prise » ou « relais » — couper le 230 V d'un ordinateur est un arrêt sale, et cela coupe aussi le Wake-on-LAN. Utilisez plutôt les boutons d'arrêt propre et de réveil, et mettez le wattmètre d'une prise connectée dans le champ de puissance mesurée.",
+          "data": {
+            "name": "Nom",
+            "run_switch": "Interrupteur de marche",
+            "run_on_button": "Bouton de démarrage",
+            "run_off_button": "Bouton d'arrêt (pause)",
+            "stop_button": "Bouton d'arrêt propre",
+            "wake_button": "Bouton Wake-on-LAN",
+            "power_limit_entity": "Limite de puissance (number, W)",
+            "power_entity": "Puissance mesurée",
+            "nominal_power": "Puissance nominale",
+            "gate_entity": "Entité de validation",
+            "priority": "Priorité",
+            "value_entity": "Prix d'équilibre (EUR/kWh)",
+            "external_entity": "Entité de commande externe",
+            "min_on_minutes": "Durée minimale de marche",
+            "min_off_minutes": "Durée minimale d'arrêt",
+            "warmup_seconds": "Montée en puissance",
+            "allow_deep_off": "Autoriser un arrêt propre après inactivité",
+            "control_from": "Contrôle autorisé à partir de",
+            "control_until": "Contrôle autorisé jusqu'à"
+          },
+          "data_description": {
+            "run_switch": "Soit celui-ci, soit la paire de boutons démarrage/arrêt ci-dessous. Certains matériels n'exposent que des boutons — Braiins OS publie des boutons pause et reprise et aucun interrupteur.",
+            "stop_button": "Éteint la machine proprement. Jamais un relais : une carte réseau sans alimentation de veille ne peut pas recevoir de paquet magique.",
+            "wake_button": "Envoie le paquet magique qui la rallume.",
+            "power_limit_entity": "Une entité number en watts, par exemple la limite de puissance d'un mineur. Quand elle existe, elle est rognée et relevée par paliers au lieu de démarrer et d'arrêter la charge entièrement.",
+            "power_entity": "La meilleure source de vérité qui soit. Avec elle, le répartiteur apprend ce que cette charge consomme réellement.",
+            "nominal_power": "Utilisée seulement tant que rien n'a été mesuré.",
+            "gate_entity": "La charge n'est éligible que tant que cette entité est on, home, ou supérieure à zéro.",
+            "priority": "Plus grand = servi en premier.",
+            "value_entity": "Le prix de l'électricité en dessous duquel faire tourner cette charge est rentable, en EUR/kWh, publié par une autre intégration ou un template. Utilisé uniquement en mode économique ; rien ici ne le calcule.",
+            "external_entity": "Suivie en mode externe : un interrupteur, un capteur binaire, ou un nombre de watts comme le sensor.p_deferrable0_state d'EMHASS.",
+            "warmup_seconds": "Durée pendant laquelle le compteur est ignoré après le démarrage de cette charge, pour ne pas la délester avant qu'elle ait fini de monter en puissance.",
+            "allow_deep_off": "Après cette durée à l'arrêt, presser le bouton d'arrêt propre. Exige un bouton d'arrêt et un bouton de réveil.",
+            "control_from": "Hors de cette fenêtre, le répartiteur ne touche pas du tout à cette charge."
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigurer cette charge",
+          "description": "Modifiez tout ce qui concerne cette charge. Son historique et sa puissance apprise sont conservés.",
+          "data": {
+            "name": "Nom",
+            "run_switch": "Interrupteur de marche",
+            "run_on_button": "Bouton de démarrage",
+            "run_off_button": "Bouton d'arrêt (pause)",
+            "stop_button": "Bouton d'arrêt propre",
+            "wake_button": "Bouton Wake-on-LAN",
+            "power_limit_entity": "Limite de puissance (number, W)",
+            "power_entity": "Puissance mesurée",
+            "nominal_power": "Puissance nominale",
+            "gate_entity": "Entité de validation",
+            "priority": "Priorité",
+            "value_entity": "Prix d'équilibre (EUR/kWh)",
+            "external_entity": "Entité de commande externe",
+            "min_on_minutes": "Durée minimale de marche",
+            "min_off_minutes": "Durée minimale d'arrêt",
+            "warmup_seconds": "Montée en puissance",
+            "allow_deep_off": "Autoriser un arrêt propre après inactivité",
+            "control_from": "Contrôle autorisé à partir de",
+            "control_until": "Contrôle autorisé jusqu'à"
+          }
+        }
+      },
+      "error": {
+        "no_run_control": "Donnez à cette charge soit un interrupteur de marche, soit à la fois un bouton de démarrage et un bouton d'arrêt.",
+        "incomplete_buttons": "Les boutons de démarrage et d'arrêt vont ensemble : avec un seul des deux, la charge pourrait être démarrée sans jamais être arrêtée, ou l'inverse.",
+        "deep_off_needs_buttons": "Un arrêt propre exige aussi un bouton de réveil, sans quoi plus rien ne peut rallumer la machine."
+      },
+      "abort": {
+        "reconfigure_successful": "Charge mise à jour."
+      }
+    }
+  },
+  "selector": {
+    "grid_convention": {
+      "options": {
+        "signed": "Signé : positif importe, négatif exporte",
+        "signed_inverted": "Signé, inversé : négatif importe, positif exporte",
+        "import_only": "Import seul : plafonné à zéro pendant l'export (Linky TIC)"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "off": "Arrêt",
+          "surplus": "Surplus seul",
+          "economic": "Économique",
+          "always": "Toujours en marche",
+          "manual": "Manuel",
+          "external": "Externe"
+        }
+      }
+    },
+    "switch": {
+      "dry_run": {
+        "name": "Simulation"
+      },
+      "managed": {
+        "name": "Géré"
+      }
+    },
+    "binary_sensor": {
+      "should_run": {
+        "name": "Devrait tourner"
+      }
+    },
+    "sensor": {
+      "surplus": {
+        "name": "Surplus"
+      },
+      "allocated_power": {
+        "name": "Puissance allouée"
+      },
+      "grid_power": {
+        "name": "Puissance réseau"
+      },
+      "status": {
+        "name": "Statut",
+        "state": {
+          "idle": "Au repos",
+          "allocating": "Allocation",
+          "shedding": "Délestage",
+          "holding": "Maintien",
+          "no_signal": "Pas de signal",
+          "disabled": "Désactivé"
+        }
+      },
+      "last_decision": {
+        "name": "Dernière décision"
+      },
+      "state": {
+        "name": "État",
+        "state": {
+          "running": "En marche",
+          "stopped": "Arrêtée",
+          "locked": "Verrouillée",
+          "blocked": "Bloquée",
+          "unmanaged": "Non gérée",
+          "unknown": "Inconnu"
+        }
+      },
+      "learned_power": {
+        "name": "Puissance apprise"
+      },
+      "on_time_today": {
+        "name": "Temps de marche aujourd'hui"
+      }
+    }
+  }
+}

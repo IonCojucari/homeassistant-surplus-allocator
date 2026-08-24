@@ -1,0 +1,238 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a site",
+        "description": "Point the allocator at your grid meter. The meter convention is the setting to get right first: everything else depends on it. If your meter is clamped at zero while you export (a Linky read over the TIC, or any pure consumption meter), choose 'import only' and read the README section on discovering an unmeasurable surplus.",
+        "data": {
+          "name": "Name",
+          "grid_entity": "Grid meter",
+          "grid_convention": "Meter convention",
+          "export_entity": "Separate export sensor (optional)",
+          "pv_entities": "PV production sensors (optional)",
+          "battery_soc_entity": "Battery state of charge (optional)",
+          "battery_power_entity": "Battery power (optional)",
+          "battery_min_soc": "Battery SoC above which loads may compete",
+          "grid_setpoint": "Tolerated import",
+          "shed_threshold": "Import above the setpoint before shedding",
+          "add_debounce": "Cycles of confirmed export before adding a load",
+          "shed_debounce": "Cycles of excess import before shedding",
+          "smoothing": "Meter samples averaged",
+          "control_interval": "Control interval",
+          "price_entity": "Current electricity price (optional)"
+        },
+        "data_description": {
+          "grid_entity": "The sensor reading the exchange with the grid, in W, kW or VA.",
+          "grid_convention": "How that sensor reports the direction of the flow.",
+          "export_entity": "A second positive sensor reading only what is exported. If you have one, it makes the surplus measurable even behind a clamped meter, and everything below becomes far more accurate.",
+          "pv_entities": "Only used for display and, behind a clamped meter, for a rough estimate of how much can still be spent.",
+          "battery_power_entity": "Positive while charging. Above the SoC below, its charging power is added back to the surplus — a battery absorbing everything is the classic reason an allocator concludes there is no surplus at all.",
+          "battery_min_soc": "Below this state of charge the battery has priority and no load is added.",
+          "grid_setpoint": "Import, in watts, considered close enough to zero to mean 'we are exporting'.",
+          "shed_threshold": "How far above the setpoint the import may climb before a load is dropped.",
+          "add_debounce": "Deliberately larger than the shedding count: adding a load on a passing cloud costs a start-up cycle, dropping one costs a few watt-hours.",
+          "control_interval": "Seconds between decisions. Ten seconds minimum."
+        }
+      }
+    },
+    "error": {
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "That grid meter is already used by another site."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Site settings",
+        "description": "Every setting can be changed here, and the loads keep their history, their settings and everything the allocator has learned about them.",
+        "data": {
+          "grid_entity": "Grid meter",
+          "grid_convention": "Meter convention",
+          "export_entity": "Separate export sensor (optional)",
+          "pv_entities": "PV production sensors (optional)",
+          "battery_soc_entity": "Battery state of charge (optional)",
+          "battery_power_entity": "Battery power (optional)",
+          "battery_min_soc": "Battery SoC above which loads may compete",
+          "grid_setpoint": "Tolerated import",
+          "shed_threshold": "Import above the setpoint before shedding",
+          "add_debounce": "Cycles of confirmed export before adding a load",
+          "shed_debounce": "Cycles of excess import before shedding",
+          "smoothing": "Meter samples averaged",
+          "control_interval": "Control interval",
+          "price_entity": "Current electricity price (optional)"
+        },
+        "data_description": {
+          "grid_convention": "How the meter reports the direction of the flow.",
+          "export_entity": "A second positive sensor reading only what is exported.",
+          "battery_power_entity": "Positive while charging.",
+          "control_interval": "Seconds between decisions. Ten seconds minimum."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "load": {
+      "initiate_flow": {
+        "user": "Add a load",
+        "reconfigure": "Reconfigure this load"
+      },
+      "entry_type": "Load",
+      "step": {
+        "user": {
+          "title": "Add a load",
+          "description": "A load is anything with a run control and a power draw: a miner, a water heater, a pool pump. There is deliberately no 'outlet' or 'relay' field — cutting mains to a computer is an unclean shutdown and it also kills Wake-on-LAN. Use the clean shutdown and wake buttons instead, and put a smart plug's wattmeter in the power sensor field.",
+          "data": {
+            "name": "Name",
+            "run_switch": "Run switch",
+            "run_on_button": "Start button",
+            "run_off_button": "Stop button (pause)",
+            "stop_button": "Clean shutdown button",
+            "wake_button": "Wake-on-LAN button",
+            "power_limit_entity": "Power limit (number, W)",
+            "power_entity": "Measured power",
+            "nominal_power": "Nominal power",
+            "gate_entity": "Gate entity",
+            "priority": "Priority",
+            "value_entity": "Break-even price (EUR/kWh)",
+            "external_entity": "External command entity",
+            "min_on_minutes": "Minimum on-time",
+            "min_off_minutes": "Minimum off-time",
+            "warmup_seconds": "Warm-up",
+            "allow_deep_off": "Allow a clean shutdown when idle",
+            "control_from": "Control allowed from",
+            "control_until": "Control allowed until"
+          },
+          "data_description": {
+            "run_switch": "Either this, or the start/stop button pair below. Some hardware exposes only buttons — Braiins OS publishes pause and resume buttons and no switch at all.",
+            "stop_button": "Shuts the machine down properly. Never a relay: a network card with no standby power cannot receive a magic packet.",
+            "wake_button": "Sends the magic packet that brings it back.",
+            "power_limit_entity": "A number entity in watts, such as a miner's power limit. When present it is trimmed and raised in steps instead of the load being started and stopped outright.",
+            "power_entity": "The best source of truth there is. With it, the allocator learns what this load really draws.",
+            "nominal_power": "Used only until something has been measured.",
+            "gate_entity": "The load is only eligible while this entity is on, home, or above zero.",
+            "priority": "Higher is served first.",
+            "value_entity": "The electricity price below which running this load is worth it, in EUR/kWh, published by another integration or a template. Used in economic mode only; nothing here computes it.",
+            "external_entity": "Followed in external mode: a switch, a binary sensor, or a number of watts such as EMHASS's sensor.p_deferrable0_state.",
+            "warmup_seconds": "How long the meter is ignored after this load starts, so it is not shed before it has finished ramping up.",
+            "allow_deep_off": "After this long stopped, press the clean shutdown button. Requires both a shutdown and a wake button.",
+            "control_from": "Outside this window the allocator leaves this load entirely alone."
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigure this load",
+          "description": "Change anything about this load. Its history and its learned power are kept.",
+          "data": {
+            "name": "Name",
+            "run_switch": "Run switch",
+            "run_on_button": "Start button",
+            "run_off_button": "Stop button (pause)",
+            "stop_button": "Clean shutdown button",
+            "wake_button": "Wake-on-LAN button",
+            "power_limit_entity": "Power limit (number, W)",
+            "power_entity": "Measured power",
+            "nominal_power": "Nominal power",
+            "gate_entity": "Gate entity",
+            "priority": "Priority",
+            "value_entity": "Break-even price (EUR/kWh)",
+            "external_entity": "External command entity",
+            "min_on_minutes": "Minimum on-time",
+            "min_off_minutes": "Minimum off-time",
+            "warmup_seconds": "Warm-up",
+            "allow_deep_off": "Allow a clean shutdown when idle",
+            "control_from": "Control allowed from",
+            "control_until": "Control allowed until"
+          }
+        }
+      },
+      "error": {
+        "no_run_control": "Give this load either a run switch or both a start and a stop button.",
+        "incomplete_buttons": "The start and stop buttons go together: with only one of them, the load could be started and never stopped, or the reverse.",
+        "deep_off_needs_buttons": "A clean shutdown needs a wake button too, otherwise nothing can bring the machine back."
+      },
+      "abort": {
+        "reconfigure_successful": "Load updated."
+      }
+    }
+  },
+  "selector": {
+    "grid_convention": {
+      "options": {
+        "signed": "Signed: positive imports, negative exports",
+        "signed_inverted": "Signed, inverted: negative imports, positive exports",
+        "import_only": "Import only: clamped at zero while exporting (Linky TIC)"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "off": "Off",
+          "surplus": "Surplus only",
+          "economic": "Economic",
+          "always": "Always on",
+          "manual": "Manual",
+          "external": "External"
+        }
+      }
+    },
+    "switch": {
+      "dry_run": {
+        "name": "Dry run"
+      },
+      "managed": {
+        "name": "Managed"
+      }
+    },
+    "binary_sensor": {
+      "should_run": {
+        "name": "Should run"
+      }
+    },
+    "sensor": {
+      "surplus": {
+        "name": "Surplus"
+      },
+      "allocated_power": {
+        "name": "Allocated power"
+      },
+      "grid_power": {
+        "name": "Grid power"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "idle": "Idle",
+          "allocating": "Allocating",
+          "shedding": "Shedding",
+          "holding": "Holding",
+          "no_signal": "No signal",
+          "disabled": "Disabled"
+        }
+      },
+      "last_decision": {
+        "name": "Last decision"
+      },
+      "state": {
+        "name": "State",
+        "state": {
+          "running": "Running",
+          "stopped": "Stopped",
+          "locked": "Locked",
+          "blocked": "Blocked",
+          "unmanaged": "Unmanaged",
+          "unknown": "Unknown"
+        }
+      },
+      "learned_power": {
+        "name": "Learned power"
+      },
+      "on_time_today": {
+        "name": "On time today"
+      }
+    }
+  }
+}

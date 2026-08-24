@@ -1,0 +1,11 @@
+# Python bytecode, written into the integration directory by Home Assistant
+# itself at runtime -- one directory per interpreter version, which is what a
+# core upgrade leaves behind.
+__pycache__/
+*.py[cod]
+
+# Editor and OS leftovers.
+.idea/
+.vscode/
+*.swp
+.DS_Store

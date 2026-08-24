@@ -1,0 +1,14 @@
+{
+  "domain": "surplus_allocator",
+  "name": "Surplus Allocator",
+  "codeowners": [
+    "@IonCojucari"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/IonCojucari/homeassistant-surplus-allocator",
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/IonCojucari/homeassistant-surplus-allocator/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
