@@ -26,6 +26,14 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # `brands` checks for an icon in the home-assistant/brands
+          # repository, which is a pull request against somebody else's
+          # repository and a requirement only for inclusion in the HACS
+          # default store. This integration is installed as a custom
+          # repository, where the check tests nothing about this code and can
+          # never pass from here. Ignored deliberately rather than left to sit
+          # red, which would train everyone to stop reading this job.
+          ignore: brands
 
   tests:
     # The decision engine, run against a real Home Assistant core rather than a
