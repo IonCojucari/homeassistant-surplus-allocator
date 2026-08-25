@@ -1,0 +1,8 @@
+# Pinned rather than floating: this package vendors a specific Home Assistant
+# release, so an unpinned upgrade silently moves the whole test suite to a
+# different core -- which is a thing to do deliberately, in its own commit,
+# looking at what changed.
+#
+# 0.13.357 carries Home Assistant 2026.8.3, the version this integration is
+# developed and deployed against.
+pytest-homeassistant-custom-component==0.13.357

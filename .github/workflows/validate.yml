@@ -26,3 +26,21 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+
+  tests:
+    # The decision engine, run against a real Home Assistant core rather than a
+    # mock of one. Most of what breaks in a custom integration breaks at the
+    # seams -- a selector core refuses, a subentry shape that moved, an entity
+    # landing on the wrong device -- and none of that is visible to a test that
+    # stubs `hass`.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # Not a free choice: Home Assistant 2026.8.3 declares
+          # `Requires-Python >=3.14.2`, so an older interpreter fails at
+          # install time and never reaches a test.
+          python-version: "3.14"
+      - run: pip install -r requirements_test.txt
+      - run: pytest -q

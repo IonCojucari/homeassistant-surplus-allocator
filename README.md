@@ -157,6 +157,28 @@ No solar, no miner, no risk. Everything below is built from helpers.
 throughout. Every refusal names itself: outside its control window, gate closed,
 waiting out a minimum off-time, not worth the current price.
 
+## Tests
+
+```
+pip install -r requirements_test.txt
+pytest
+```
+
+The suite runs against a real Home Assistant core (`pytest-homeassistant-custom-component`, pinned to the release this integration is deployed against), not against a mock of one. That is the point: nearly everything that breaks a custom integration breaks at a seam a mocked `hass` never touches -- a selector core refuses, a subentry field that moved, an entity registered against the entry instead of its subentry.
+
+What is covered, and why each part earns its place:
+
+| Module | What it pins down |
+|---|---|
+| `test_helpers.py` | Unit conversion on foreign entities, and the rule that unreadable is `None` and never `0`. A Shelly publishing kilowatts is otherwise a factor of a thousand in a switching decision. |
+| `test_models.py` | A subentry written by an older version, or hand-edited in `.storage`, still yields a usable load. Nothing here may raise: one malformed load must not take the site down at start-up, where the UI that would fix it never loads either. |
+| `test_grid.py` | The three meter conventions, the clamped meter reporting an unknown surplus rather than zero, the battery trap, and the deliberately optimistic headroom bound. |
+| `test_escalation.py` | The controller itself: the add debounce, the shed debounce, the three ways a streak resets, the warm-up freeze, anti-cycling, gates and windows, every mode, and the economic allowance that stops economic mode shedding the load it just started. |
+| `test_config_flow.py` | Every schema can be *built* -- see below -- plus the hub flow, the duplicate-meter abort, the options flow preserving loads, and the refusals in `_validate_load`. |
+| `test_init.py` | A full setup: platforms forwarded, one device per load, entities attached to their subentry, and the reload listener ignoring a learned-power write-back. |
+
+The first test in `test_config_flow.py` does nothing but construct every schema. It looks trivial and is not: a selector with an argument core refuses raises while `config_flow.py` is being *imported*, so the integration simply never appears in the "add integration" list, with nothing in the log to say why. That exact bug shipped in the companion integration -- a `NumberSelector` with a step below the 0.001 core allows -- and cost an afternoon.
+
 ## Install
 
 HACS → *Custom repositories* → this URL, category *Integration*. Or copy
