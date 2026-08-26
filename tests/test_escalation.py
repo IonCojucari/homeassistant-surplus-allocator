@@ -28,8 +28,12 @@ from custom_components.surplus_allocator.const import (
     CONF_SHED_THRESHOLD,
     CONF_SMOOTHING,
     CONF_VALUE_ENTITY,
+    CONF_ALLOW_DEEP_OFF,
+    CONF_STOP_BUTTON,
+    CONF_WAKE_BUTTON,
     CONF_WARMUP_SECONDS,
     GRID_IMPORT_ONLY,
+    MAX_FAILED_STARTS,
     MODE_ALWAYS,
     MODE_ECONOMIC,
     MODE_MANUAL,
@@ -509,3 +513,127 @@ class TestEconomicMode:
         for _ in range(4):
             await coordinator.async_refresh()
         assert ("switch", "turn_on", "switch.miner", None) not in commands
+
+
+class TestUnreachableLoad:
+    """A machine that is powered down accepts every start in silence.
+
+    A load shed at dusk and deep-off shortly after is gone by morning, and the
+    starts aimed at it from first light reach a host with no standby power left
+    to answer with. Nothing in the loop noticed, so it ordered another one
+    every few minutes for as long as the surplus lasted.
+    """
+
+    @pytest.fixture
+    def unreachable(self, hass: HomeAssistant, coordinator_factory, commands):
+        coordinator = coordinator_factory(
+            make_entry(
+                **linky_site(),
+                loads=[
+                    make_load(
+                        name="Miner",
+                        run_switch="switch.miner",
+                        nominal_power=200.0,
+                        **{CONF_WARMUP_SECONDS: 0},
+                    )
+                ],
+            )
+        )
+        coordinator.restore_mode(MODE_SURPLUS)
+        coordinator.restore_dry_run(False)
+        # Not "off": a host that is gone publishes no state at all, and the
+        # difference matters -- `off` is an answer, `unavailable` is silence.
+        hass.states.async_set("switch.miner", "unavailable")
+        watts(hass, "sensor.pv", "1445")
+        watts(hass, "sensor.grid", "0")
+        return coordinator
+
+    async def test_silent_starts_are_counted_and_then_stop(
+        self, hass: HomeAssistant, unreachable, commands
+    ) -> None:
+        for _ in range(40):
+            await unreachable.async_refresh()
+        starts = [c for c in commands if c[1] == "turn_on"]
+        assert len(starts) == MAX_FAILED_STARTS
+        assert "not retrying" in only_load(unreachable).reason
+        assert (
+            unreachable.data.last_decision
+            == "surplus confirmed, nothing available to start"
+        )
+
+    async def test_the_load_is_retried_once_it_answers_again(
+        self, hass: HomeAssistant, unreachable, commands
+    ) -> None:
+        for _ in range(40):
+            await unreachable.async_refresh()
+        assert len([c for c in commands if c[1] == "turn_on"]) == MAX_FAILED_STARTS
+
+        # Somebody walked over and pressed the power button.
+        hass.states.async_set("switch.miner", "on")
+        await unreachable.async_refresh()
+        assert "not retrying" not in only_load(unreachable).reason
+
+        # And it is a candidate again the next time it stops.
+        hass.states.async_set("switch.miner", "off")
+        for _ in range(4):
+            await unreachable.async_refresh()
+        assert len([c for c in commands if c[1] == "turn_on"]) > MAX_FAILED_STARTS
+
+    async def test_the_shed_streak_stops_counting_with_nothing_left_to_shed(
+        self, hass: HomeAssistant, unreachable, commands
+    ) -> None:
+        """The counter used to run into the hundreds overnight."""
+        watts(hass, "sensor.grid", "900")
+        for _ in range(50):
+            await unreachable.async_refresh()
+        assert unreachable.data.shed_streak == 2
+        assert unreachable.data.last_decision == "import confirmed, nothing left to shed"
+
+    async def test_a_wake_that_did_not_work_is_pressed_again(
+        self, hass: HomeAssistant, coordinator_factory, commands, freezer
+    ) -> None:
+        """`deep_off` describes the machine, not the command we sent it.
+
+        Clearing it on the button press made every later start fall through to
+        the run switch -- a resume aimed at a host that was still powered down.
+        """
+        coordinator = coordinator_factory(
+            make_entry(
+                **linky_site(),
+                loads=[
+                    make_load(
+                        name="Miner",
+                        run_switch="switch.miner",
+                        nominal_power=200.0,
+                        **{
+                            CONF_WARMUP_SECONDS: 0,
+                            CONF_ALLOW_DEEP_OFF: True,
+                            CONF_STOP_BUTTON: "button.miner_shutdown",
+                            CONF_WAKE_BUTTON: "button.miner_wake",
+                        },
+                    )
+                ],
+            )
+        )
+        coordinator.restore_mode(MODE_SURPLUS)
+        coordinator.restore_dry_run(False)
+        watts(hass, "sensor.pv", "1445")
+        hass.states.async_set("switch.miner", "off")
+        watts(hass, "sensor.grid", "0")
+
+        # One cycle so the runtime exists, then put the machine in the state
+        # the allocator itself creates at dusk: shut down, and silent.
+        await coordinator.async_refresh()
+        next(iter(coordinator.runtime.values())).deep_off = True
+        hass.states.async_set("switch.miner", "unavailable")
+
+        # A wake gives the machine four minutes to boot before its result can
+        # be judged, so the clock has to move for this to be a retry at all.
+        for _ in range(40):
+            await coordinator.async_refresh()
+            freezer.tick(30)
+        wakes = [c for c in commands if c[2] == "button.miner_wake"]
+        assert len(wakes) == MAX_FAILED_STARTS
+        # Every attempt begins with the wake, never with a bare resume aimed at
+        # a machine that is still powered down.
+        assert commands[0] == ("button", "press", "button.miner_wake", None)

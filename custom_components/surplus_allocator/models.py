@@ -170,6 +170,14 @@ class LoadRuntime:
     # to follow, once the machine has had time to boot.
     wake_until: datetime | None = None
     deep_off: bool = False
+    # Starts commanded that never produced a running load. A machine that is
+    # powered down, unplugged or off the network answers every start the same
+    # way -- silently -- and without this tally the loop would order one every
+    # few minutes for as long as it stays away.
+    failed_starts: int = 0
+    # When to check whether the last start actually worked. Set to the end of
+    # the warm-up, because before that a load is legitimately not running yet.
+    start_check_due: datetime | None = None
     # Smoothed grid reading captured just before a start, used to measure what
     # the load actually drew once it is up.
     baseline_grid: float | None = None
