@@ -111,6 +111,16 @@ DEFAULT_WARMUP_SECONDS: Final = 120
 WAKE_WARMUP_SECONDS: Final = 240
 
 
+# Consecutive starts that produced nothing before a load is left alone. A start
+# is a fire-and-forget service call: a host that is powered down, off the
+# network or simply gone accepts it in silence, so the only evidence a start
+# failed is that the load is still not running once its warm-up has elapsed.
+# Three is enough to ride out one slow boot and one lost packet, and short
+# enough that the decision sensor stops reading "started X" every four minutes
+# all day. Observing the load running clears the tally.
+MAX_FAILED_STARTS: Final = 3
+
+
 # --------------------------------------------------------------------------
 # Modes
 # --------------------------------------------------------------------------

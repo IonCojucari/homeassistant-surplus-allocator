@@ -86,6 +86,7 @@ from .const import (
     LOAD_UNKNOWN,
     LOAD_UNMANAGED,
     MANUFACTURER,
+    MAX_FAILED_STARTS,
     MIN_CONTROL_INTERVAL,
     MODE_ALWAYS,
     MODE_ECONOMIC,
@@ -544,6 +545,24 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
         for load in self.loads.values():
             runtime = self._runtime_for(load.subentry_id)
             runtime.is_on = self._read_is_on(load, runtime)
+            if runtime.is_on:
+                # The machine answered, so it is neither powered down nor
+                # failing to start, whoever or whatever got it running.
+                runtime.deep_off = False
+                runtime.failed_starts = 0
+                runtime.start_check_due = None
+            elif (
+                runtime.start_check_due is not None
+                and now >= runtime.start_check_due
+            ):
+                runtime.start_check_due = None
+                runtime.failed_starts += 1
+                _LOGGER.warning(
+                    "%s: started, but still not running once its warm-up had"
+                    " elapsed (%d consecutive failed start(s))",
+                    load.name,
+                    runtime.failed_starts,
+                )
             if runtime.is_on and elapsed > 0:
                 # Counted from the observed state, not from our own commands:
                 # a load somebody started by hand still ran, and the sensor is
@@ -689,6 +708,12 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
             return LOAD_UNMANAGED, "excluded by its 'managed' switch"
         if not load.has_run_control:
             return LOAD_UNMANAGED, "no run control configured, observed only"
+        if runtime.failed_starts >= MAX_FAILED_STARTS:
+            return (
+                LOAD_BLOCKED,
+                f"{runtime.failed_starts} starts in a row produced nothing,"
+                " not retrying until it is seen running",
+            )
         if load.gate_entity:
             gate = read_truthy(self.hass, load.gate_entity)
             if gate is None:
@@ -832,6 +857,13 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
             # the debounces mean "consecutive cycles" and not "cycles in total".
             self._add_streak = self._shed_streak = 0
 
+        # Clamped at the debounce, not left to grow. Past the threshold the
+        # extra cycles carry no information -- the streak is either enough to
+        # act or it is not -- and a loop that has nothing left to shed would
+        # otherwise count all night and publish a streak in the hundreds.
+        self._add_streak = min(self._add_streak, self.add_debounce)
+        self._shed_streak = min(self._shed_streak, self.shed_debounce)
+
         if self._shed_streak >= self.shed_debounce:
             result = await self._async_shed(
                 now, effective_import - self.grid_setpoint, price, reasons, wants
@@ -857,6 +889,13 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
                 return STATUS_ALLOCATING, result
 
         running = sum(1 for r in self.runtime.values() if r.is_on)
+        # A saturated streak means the signal is confirmed and the move was
+        # refused -- nothing eligible to start, nothing left to shed. Saying
+        # "confirming" there would be a lie that never resolves.
+        if self._shed_streak >= self.shed_debounce:
+            return STATUS_HOLDING, "import confirmed, nothing left to shed"
+        if self._add_streak >= self.add_debounce:
+            return STATUS_HOLDING, "surplus confirmed, nothing available to start"
         if self._add_streak or self._shed_streak:
             return (
                 STATUS_HOLDING,
@@ -1252,18 +1291,26 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
         )
 
         if runtime.deep_off and load.wake_button:
-            runtime.deep_off = False
+            # `deep_off` is deliberately *not* cleared here. It describes the
+            # machine, not the command: a magic packet that lands on a host
+            # with no standby power changes nothing, and clearing the flag on
+            # the press would make every later start skip the wake button and
+            # fire a resume at a machine that is still powered down -- one
+            # useless start every few minutes, for as long as it stays away.
+            # Observing the load running is what clears it, in `_observe_loads`.
             warmup = max(load.warmup_seconds, WAKE_WARMUP_SECONDS)
             runtime.wake_until = now + timedelta(seconds=warmup)
             runtime.warmup_until = now + timedelta(seconds=warmup)
             runtime.learn_due = runtime.warmup_until + timedelta(
                 seconds=self.control_interval
             )
+            runtime.start_check_due = runtime.warmup_until
             await self._async_call("button", "press", load.wake_button)
             return
 
         runtime.deep_off = False
         runtime.warmup_until = now + timedelta(seconds=load.warmup_seconds)
+        runtime.start_check_due = runtime.warmup_until
         # The measurement is taken one cycle *after* the warm-up ends, so that
         # the smoothing window contains only post-start samples. Reading it at
         # the exact end of the ramp would average in the machine's idle draw.
@@ -1288,6 +1335,10 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
         runtime.wake_until = None
         runtime.learn_due = None
         runtime.baseline_grid = None
+        # Stopping settles the question the pending check was going to ask, and
+        # a load we asked to stop must not be blamed for not running.
+        runtime.start_check_due = None
+        runtime.failed_starts = 0
         await self._async_send_run(load, False)
 
     async def _async_send_run(self, load: LoadConfig, turn_on: bool) -> None:
