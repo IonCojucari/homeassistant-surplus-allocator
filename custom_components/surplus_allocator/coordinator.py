@@ -1354,14 +1354,20 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
         # first and shutting down five minutes later. Shedding *is* the
         # shutdown, and the anti-cycling minimum off-time still governs when it
         # may be woken again, so this cannot turn into a boot loop.
+        await self._async_send_run(load, False)
+
+        # For a load whose idle state is pure waste -- a computer keeps drawing
+        # tens of watts while its miner is paused -- the shutdown follows
+        # immediately instead of five minutes later. The run command above is
+        # still sent first, and deliberately: a shutdown button can fail
+        # silently, and a load left mining while the allocator believes it is
+        # shed would import from the grid, which is the one outcome this whole
+        # loop exists to prevent. Pausing costs nothing and is reversible.
         if load.shed_is_shutdown and load.allow_deep_off and load.stop_button:
             runtime.deep_off = True
             runtime.shutdown_until = now + timedelta(seconds=SHUTDOWN_GRACE_SECONDS)
             _LOGGER.debug("%s: shed as a shutdown, not a pause", load.name)
             await self._async_call("button", "press", load.stop_button)
-            return
-
-        await self._async_send_run(load, False)
 
     async def _async_send_run(self, load: LoadConfig, turn_on: bool) -> None:
         """Drive the load's run control, whichever idiom it exposes.

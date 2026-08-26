@@ -686,9 +686,13 @@ class TestShedIsShutdown:
         watts(hass, "sensor.grid", "900")
         for _ in range(3):
             await rig.async_refresh()
-        assert commands == [("button", "press", "button.miner_shutdown", None)]
-        # And never a pause first: that is the idle draw this option removes.
-        assert not [c for c in commands if c[1] == "turn_off"]
+        # The pause goes out first and the shutdown follows in the same cycle.
+        # A shutdown button that fails silently would otherwise leave the load
+        # mining while the allocator believed it shed, importing from the grid.
+        assert commands == [
+            ("switch", "turn_off", "switch.miner", None),
+            ("button", "press", "button.miner_shutdown", None),
+        ]
 
     async def test_it_is_not_shut_down_twice(
         self, hass: HomeAssistant, rig, commands
@@ -716,6 +720,16 @@ class TestShedIsShutdown:
             await rig.async_refresh()
         assert ("button", "press", "button.miner_wake", None) in commands
         assert not [c for c in commands if c[1] == "turn_on"]
+
+    async def test_a_shutdown_that_fails_leaves_the_load_paused(
+        self, hass: HomeAssistant, rig, commands
+    ) -> None:
+        """The button may do nothing -- SSH refused, host wedged. The pause is
+        what keeps that from becoming an import the allocator cannot see."""
+        watts(hass, "sensor.grid", "900")
+        for _ in range(3):
+            await rig.async_refresh()
+        assert ("switch", "turn_off", "switch.miner", None) in commands
 
     async def test_a_load_without_the_option_still_pauses(
         self, hass: HomeAssistant, coordinator_factory, commands
