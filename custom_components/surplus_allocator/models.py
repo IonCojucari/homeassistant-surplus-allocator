@@ -20,6 +20,7 @@ from typing import Any
 
 from .const import (
     CONF_ALLOW_DEEP_OFF,
+    CONF_SHED_IS_SHUTDOWN,
     CONF_CONTROL_FROM,
     CONF_CONTROL_UNTIL,
     CONF_EXTERNAL_ENTITY,
@@ -84,6 +85,7 @@ class LoadConfig:
     min_off_minutes: int
     warmup_seconds: int
     allow_deep_off: bool
+    shed_is_shutdown: bool
     control_from: str | None
     control_until: str | None
     learned_power: float | None
@@ -128,6 +130,7 @@ class LoadConfig:
                 data.get(CONF_WARMUP_SECONDS), DEFAULT_WARMUP_SECONDS
             ),
             allow_deep_off=bool(data.get(CONF_ALLOW_DEEP_OFF, False)),
+            shed_is_shutdown=bool(data.get(CONF_SHED_IS_SHUTDOWN, False)),
             control_from=data.get(CONF_CONTROL_FROM) or None,
             control_until=data.get(CONF_CONTROL_UNTIL) or None,
             learned_power=learned_power,
@@ -175,6 +178,9 @@ class LoadRuntime:
     # way -- silently -- and without this tally the loop would order one every
     # few minutes for as long as it stays away.
     failed_starts: int = 0
+    # Set when a clean shutdown has been ordered: until it passes, the run
+    # state still reads `on` and must not be believed.
+    shutdown_until: datetime | None = None
     # When to check whether the last start actually worked. Set to the end of
     # the warm-up, because before that a load is legitimately not running yet.
     start_check_due: datetime | None = None

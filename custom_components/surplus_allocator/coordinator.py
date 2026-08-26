@@ -94,6 +94,7 @@ from .const import (
     MODE_MANUAL,
     MODE_OFF,
     POWER_NOISE_FLOOR,
+    SHUTDOWN_GRACE_SECONDS,
     RUNNING_POWER_FRACTION,
     STATUS_ALLOCATING,
     STATUS_DISABLED,
@@ -545,14 +546,18 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
         for load in self.loads.values():
             runtime = self._runtime_for(load.subentry_id)
             runtime.is_on = self._read_is_on(load, runtime)
-            if runtime.is_on:
+            shutting_down = (
+                runtime.shutdown_until is not None and now < runtime.shutdown_until
+            )
+            if runtime.is_on and not shutting_down:
                 # The machine answered, so it is neither powered down nor
                 # failing to start, whoever or whatever got it running.
                 runtime.deep_off = False
                 runtime.failed_starts = 0
                 runtime.start_check_due = None
             elif (
-                runtime.start_check_due is not None
+                not shutting_down
+                and runtime.start_check_due is not None
                 and now >= runtime.start_check_due
             ):
                 runtime.start_check_due = None
@@ -1272,6 +1277,9 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
                 >= timedelta(minutes=load.min_off_minutes)
             ):
                 runtime.deep_off = True
+                runtime.shutdown_until = now + timedelta(
+                    seconds=SHUTDOWN_GRACE_SECONDS
+                )
                 _LOGGER.debug("%s: idle long enough, shutting it down", load.name)
                 await self._async_call("button", "press", load.stop_button)
 
@@ -1286,6 +1294,7 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
         runtime = self._runtime_for(load.subentry_id)
         runtime.last_on = now
         runtime.assumed_on = True
+        runtime.shutdown_until = None
         runtime.baseline_grid = (
             sum(self._samples) / len(self._samples) if self._samples else None
         )
@@ -1339,6 +1348,19 @@ class SurplusCoordinator(DataUpdateCoordinator[AllocatorSnapshot]):
         # a load we asked to stop must not be blamed for not running.
         runtime.start_check_due = None
         runtime.failed_starts = 0
+
+        # For a load whose idle state is pure waste -- a computer keeps drawing
+        # tens of watts while its miner is paused -- there is no point pausing
+        # first and shutting down five minutes later. Shedding *is* the
+        # shutdown, and the anti-cycling minimum off-time still governs when it
+        # may be woken again, so this cannot turn into a boot loop.
+        if load.shed_is_shutdown and load.allow_deep_off and load.stop_button:
+            runtime.deep_off = True
+            runtime.shutdown_until = now + timedelta(seconds=SHUTDOWN_GRACE_SECONDS)
+            _LOGGER.debug("%s: shed as a shutdown, not a pause", load.name)
+            await self._async_call("button", "press", load.stop_button)
+            return
+
         await self._async_send_run(load, False)
 
     async def _async_send_run(self, load: LoadConfig, turn_on: bool) -> None:

@@ -101,6 +101,7 @@
             "min_off_minutes": "Durée minimale d'arrêt",
             "warmup_seconds": "Montée en puissance",
             "allow_deep_off": "Autoriser un arrêt propre après inactivité",
+            "shed_is_shutdown": "Éteindre la machine au lieu de la mettre en pause",
             "control_from": "Contrôle autorisé à partir de",
             "control_until": "Contrôle autorisé jusqu'à"
           },
@@ -117,6 +118,7 @@
             "external_entity": "Suivie en mode externe : un interrupteur, un capteur binaire, ou un nombre de watts comme le sensor.p_deferrable0_state d'EMHASS.",
             "warmup_seconds": "Durée pendant laquelle le compteur est ignoré après le démarrage de cette charge, pour ne pas la délester avant qu'elle ait fini de monter en puissance.",
             "allow_deep_off": "Après cette durée à l'arrêt, presser le bouton d'arrêt propre. Exige un bouton d'arrêt et un bouton de réveil.",
+            "shed_is_shutdown": "Quand cette charge est délestée, appuyer tout de suite sur le bouton d'arrêt propre au lieu de la mettre en pause et d'attendre. Pour un ordinateur, « en pause » signifie consommer au repos sans rien produire. Nécessite l'option d'arrêt propre ci-dessus.",
             "control_from": "Hors de cette fenêtre, le répartiteur ne touche pas du tout à cette charge."
           }
         },
@@ -141,6 +143,7 @@
             "min_off_minutes": "Durée minimale d'arrêt",
             "warmup_seconds": "Montée en puissance",
             "allow_deep_off": "Autoriser un arrêt propre après inactivité",
+            "shed_is_shutdown": "Éteindre la machine au lieu de la mettre en pause",
             "control_from": "Contrôle autorisé à partir de",
             "control_until": "Contrôle autorisé jusqu'à"
           }
@@ -149,7 +152,8 @@
       "error": {
         "no_run_control": "Donnez à cette charge soit un interrupteur de marche, soit à la fois un bouton de démarrage et un bouton d'arrêt.",
         "incomplete_buttons": "Les boutons de démarrage et d'arrêt vont ensemble : avec un seul des deux, la charge pourrait être démarrée sans jamais être arrêtée, ou l'inverse.",
-        "deep_off_needs_buttons": "Un arrêt propre exige aussi un bouton de réveil, sans quoi plus rien ne peut rallumer la machine."
+        "deep_off_needs_buttons": "Un arrêt propre exige aussi un bouton de réveil, sans quoi plus rien ne peut rallumer la machine.",
+        "shutdown_needs_deep_off": "Éteindre au délestage nécessite l'option d'arrêt propre, et le bouton de réveil qui va avec."
       },
       "abort": {
         "reconfigure_successful": "Charge mise à jour."

@@ -29,6 +29,7 @@ from custom_components.surplus_allocator.const import (
     CONF_SMOOTHING,
     CONF_VALUE_ENTITY,
     CONF_ALLOW_DEEP_OFF,
+    CONF_SHED_IS_SHUTDOWN,
     CONF_STOP_BUTTON,
     CONF_WAKE_BUTTON,
     CONF_WARMUP_SECONDS,
@@ -642,3 +643,107 @@ class TestUnreachableLoad:
         # Every attempt begins with the wake, never with a bare resume aimed at
         # a machine that is still powered down.
         assert commands[0] == ("button", "press", "button.miner_wake", None)
+
+
+class TestShedIsShutdown:
+    """For a computer, "paused" is not a resting state.
+
+    A miner told to pause keeps its host booted and drawing tens of watts while
+    producing nothing at all, which is the one outcome an allocator exists to
+    prevent. With this option the shed goes straight to the clean shutdown.
+    """
+
+    @pytest.fixture
+    def rig(self, hass: HomeAssistant, coordinator_factory, commands):
+        coordinator = coordinator_factory(
+            make_entry(
+                **linky_site(),
+                loads=[
+                    make_load(
+                        name="Miner",
+                        run_switch="switch.miner",
+                        nominal_power=200.0,
+                        **{
+                            CONF_WARMUP_SECONDS: 0,
+                            CONF_ALLOW_DEEP_OFF: True,
+                            CONF_SHED_IS_SHUTDOWN: True,
+                            CONF_STOP_BUTTON: "button.miner_shutdown",
+                            CONF_WAKE_BUTTON: "button.miner_wake",
+                        },
+                    )
+                ],
+            )
+        )
+        coordinator.restore_mode(MODE_SURPLUS)
+        coordinator.restore_dry_run(False)
+        watts(hass, "sensor.pv", "1445")
+        hass.states.async_set("switch.miner", "on")
+        return coordinator
+
+    async def test_a_shed_shuts_the_machine_down_immediately(
+        self, hass: HomeAssistant, rig, commands
+    ) -> None:
+        watts(hass, "sensor.grid", "900")
+        for _ in range(3):
+            await rig.async_refresh()
+        assert commands == [("button", "press", "button.miner_shutdown", None)]
+        # And never a pause first: that is the idle draw this option removes.
+        assert not [c for c in commands if c[1] == "turn_off"]
+
+    async def test_it_is_not_shut_down_twice(
+        self, hass: HomeAssistant, rig, commands
+    ) -> None:
+        """The idle deep-off path must not fire on top of the shed itself."""
+        watts(hass, "sensor.grid", "900")
+        for _ in range(3):
+            await rig.async_refresh()
+        hass.states.async_set("switch.miner", "unavailable")
+        for _ in range(10):
+            await rig.async_refresh()
+        assert len([c for c in commands if c[2] == "button.miner_shutdown"]) == 1
+
+    async def test_the_machine_is_woken_rather_than_resumed(
+        self, hass: HomeAssistant, rig, commands
+    ) -> None:
+        """A shed that shut the machine down leaves it needing a wake, not a
+        resume -- so `deep_off` has to be set by the shed itself."""
+        watts(hass, "sensor.grid", "900")
+        for _ in range(3):
+            await rig.async_refresh()
+        hass.states.async_set("switch.miner", "unavailable")
+        watts(hass, "sensor.grid", "0")
+        for _ in range(6):
+            await rig.async_refresh()
+        assert ("button", "press", "button.miner_wake", None) in commands
+        assert not [c for c in commands if c[1] == "turn_on"]
+
+    async def test_a_load_without_the_option_still_pauses(
+        self, hass: HomeAssistant, coordinator_factory, commands
+    ) -> None:
+        """Default behaviour is unchanged: pause now, shut down later if idle."""
+        coordinator = coordinator_factory(
+            make_entry(
+                **linky_site(),
+                loads=[
+                    make_load(
+                        name="Miner",
+                        run_switch="switch.miner",
+                        nominal_power=200.0,
+                        **{
+                            CONF_WARMUP_SECONDS: 0,
+                            CONF_ALLOW_DEEP_OFF: True,
+                            CONF_STOP_BUTTON: "button.miner_shutdown",
+                            CONF_WAKE_BUTTON: "button.miner_wake",
+                        },
+                    )
+                ],
+            )
+        )
+        coordinator.restore_mode(MODE_SURPLUS)
+        coordinator.restore_dry_run(False)
+        watts(hass, "sensor.pv", "1445")
+        hass.states.async_set("switch.miner", "on")
+        watts(hass, "sensor.grid", "900")
+        for _ in range(3):
+            await coordinator.async_refresh()
+        assert commands == [("switch", "turn_off", "switch.miner", None)]

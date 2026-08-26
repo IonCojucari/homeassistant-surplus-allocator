@@ -91,6 +91,12 @@ CONF_MIN_ON_MINUTES: Final = "min_on_minutes"
 CONF_MIN_OFF_MINUTES: Final = "min_off_minutes"
 CONF_WARMUP_SECONDS: Final = "warmup_seconds"
 CONF_ALLOW_DEEP_OFF: Final = "allow_deep_off"
+# Shedding this load shuts the machine down instead of pausing it. For a
+# computer, "paused" is not a resting state: it keeps drawing tens of watts
+# while producing nothing, which is the exact opposite of what an allocator
+# is for. Off by default, because it trades that idle draw for a boot every
+# time the surplus comes back.
+CONF_SHED_IS_SHUTDOWN: Final = "shed_is_shutdown"
 CONF_CONTROL_FROM: Final = "control_from"
 CONF_CONTROL_UNTIL: Final = "control_until"
 CONF_EXTERNAL_ENTITY: Final = "external_entity"
@@ -119,6 +125,14 @@ WAKE_WARMUP_SECONDS: Final = 240
 # enough that the decision sensor stops reading "started X" every four minutes
 # all day. Observing the load running clears the tally.
 MAX_FAILED_STARTS: Final = 3
+
+
+# How long a clean shutdown is given to actually take the machine down. Until
+# it elapses, a run switch still reporting `on` is lag rather than evidence
+# that the shutdown failed -- and treating it as evidence would clear
+# `deep_off` under a machine that is halfway through powering off, so the next
+# start would send a resume where a wake was needed.
+SHUTDOWN_GRACE_SECONDS: Final = 120
 
 
 # --------------------------------------------------------------------------

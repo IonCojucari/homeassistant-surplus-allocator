@@ -37,6 +37,7 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_ADD_DEBOUNCE,
     CONF_ALLOW_DEEP_OFF,
+    CONF_SHED_IS_SHUTDOWN,
     CONF_BATTERY_MIN_SOC,
     CONF_BATTERY_POWER_ENTITY,
     CONF_BATTERY_SOC_ENTITY,
@@ -348,6 +349,10 @@ def _load_schema(defaults: dict[str, Any]) -> vol.Schema:
                 default=defaults.get(CONF_ALLOW_DEEP_OFF, False),
             ): _BOOL,
             vol.Optional(
+                CONF_SHED_IS_SHUTDOWN,
+                default=defaults.get(CONF_SHED_IS_SHUTDOWN, False),
+            ): _BOOL,
+            vol.Optional(
                 CONF_CONTROL_FROM, description=_suggest(CONF_CONTROL_FROM, defaults)
             ): _TIME,
             vol.Optional(
@@ -377,6 +382,13 @@ def _validate_load(user_input: dict[str, Any]) -> dict[str, str]:
         # Without a wake button, a deep off is a one-way trip: the machine goes
         # down cleanly and nothing in Home Assistant can bring it back.
         errors["base"] = "deep_off_needs_buttons"
+
+    if user_input.get(CONF_SHED_IS_SHUTDOWN) and not user_input.get(
+        CONF_ALLOW_DEEP_OFF
+    ):
+        # Shedding straight to a shutdown is a deep off by another name, and it
+        # would strand the machine without the wake button that option requires.
+        errors["base"] = "shutdown_needs_deep_off"
 
     return errors
 

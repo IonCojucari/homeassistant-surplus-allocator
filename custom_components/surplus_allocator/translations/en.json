@@ -101,6 +101,7 @@
             "min_off_minutes": "Minimum off-time",
             "warmup_seconds": "Warm-up",
             "allow_deep_off": "Allow a clean shutdown when idle",
+            "shed_is_shutdown": "Shut the machine down instead of pausing it",
             "control_from": "Control allowed from",
             "control_until": "Control allowed until"
           },
@@ -117,6 +118,7 @@
             "external_entity": "Followed in external mode: a switch, a binary sensor, or a number of watts such as EMHASS's sensor.p_deferrable0_state.",
             "warmup_seconds": "How long the meter is ignored after this load starts, so it is not shed before it has finished ramping up.",
             "allow_deep_off": "After this long stopped, press the clean shutdown button. Requires both a shutdown and a wake button.",
+            "shed_is_shutdown": "When this load is shed, press the clean shutdown button straight away instead of pausing and waiting. For a computer, paused means drawing idle watts for nothing. Requires the clean shutdown option above.",
             "control_from": "Outside this window the allocator leaves this load entirely alone."
           }
         },
@@ -141,6 +143,7 @@
             "min_off_minutes": "Minimum off-time",
             "warmup_seconds": "Warm-up",
             "allow_deep_off": "Allow a clean shutdown when idle",
+            "shed_is_shutdown": "Shut the machine down instead of pausing it",
             "control_from": "Control allowed from",
             "control_until": "Control allowed until"
           }
@@ -149,7 +152,8 @@
       "error": {
         "no_run_control": "Give this load either a run switch or both a start and a stop button.",
         "incomplete_buttons": "The start and stop buttons go together: with only one of them, the load could be started and never stopped, or the reverse.",
-        "deep_off_needs_buttons": "A clean shutdown needs a wake button too, otherwise nothing can bring the machine back."
+        "deep_off_needs_buttons": "A clean shutdown needs a wake button too, otherwise nothing can bring the machine back.",
+        "shutdown_needs_deep_off": "Shutting down on a shed requires the clean shutdown option, and the wake button that comes with it."
       },
       "abort": {
         "reconfigure_successful": "Load updated."
