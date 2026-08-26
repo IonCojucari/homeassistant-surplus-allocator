@@ -634,6 +634,11 @@ class TestUnreachableLoad:
             freezer.tick(30)
         wakes = [c for c in commands if c[2] == "button.miner_wake"]
         assert len(wakes) == MAX_FAILED_STARTS
+        # And never the shutdown button in between. Clearing `deep_off` on the
+        # wake press re-opened the deep-off path against a machine that was
+        # still booting, so the loop woke it and ordered it back to sleep one
+        # cycle later -- the wake could not possibly have finished by then.
+        assert not [c for c in commands if c[2] == "button.miner_shutdown"]
         # Every attempt begins with the wake, never with a bare resume aimed at
         # a machine that is still powered down.
         assert commands[0] == ("button", "press", "button.miner_wake", None)
